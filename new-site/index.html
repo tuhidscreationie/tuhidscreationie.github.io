@@ -34,11 +34,15 @@ label{display:block;font-size:13px;color:var(--mut);margin-top:8px}input,textare
 details{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}summary{font-weight:600;cursor:pointer}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:99px;opacity:0;transition:.3s;z-index:30;pointer-events:none}.toast.on{opacity:1}
 .nt{padding:8px;text-align:center;background:var(--gold);color:#111;font-weight:600}footer{text-align:center;color:var(--mut);padding:22px;border-top:1px solid var(--line)}
+body.admin #adminLogin{display:none}
 </style></head><body>
 <div class="adm" id="adm"><button onclick="openSet()">⚙️ সেটিংস</button><button onclick="svcForm()">+ সার্ভিস</button><button onclick="teamForm()">+ সদস্য</button><button onclick="togStats()">📊 পরিসংখ্যান দেখান/লুকান</button><button onclick="publish()">🚀 প্রকাশ</button><button onclick="chPw()">🔑</button><button onclick="logout()">বন্ধ</button></div>
 <div id="nt"></div><header><div class="w"><div class="bar"><div class="logo" id="logo"></div><input id="q" type="search" placeholder="সার্ভিস খুঁজুন..." oninput="q=this.value;view()"><button class="chip" id="thm" onclick="theme()">🌙</button></div>
 <nav id="nav"><a href="#home">হোম</a><a href="#services">সার্ভিস</a><a href="#tools">টুলস</a><a href="#typing">টাইপিং</a><a href="#team">টিম</a><a href="#contact">যোগাযোগ</a></nav></div></header>
 <main class="w" id="app"></main><footer id="foot"></footer>
+<div id="adminLogin" style="text-align:center;padding:10px 14px">
+<button class="chip" onclick="login()">🔐 Admin Login</button>
+</div>
 <div class="modal" id="mod" onclick="if(event.target===this)this.classList.remove('on')"><div class="sheet" id="sh"></div></div><div class="toast" id="toast"></div>
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),bn=s=>String(s).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
@@ -59,7 +63,7 @@ async function load(){let d=null;try{d=JSON.parse(localStorage.getItem('tc_data'
  D={...DEF,...d,cfg:{...DEF.cfg,...d.cfg},feat:{...DEF.feat,...d.feat},notice:{...DEF.notice,...d.notice}};if(!d.team)D.team=[];init()}
 const save=()=>{try{localStorage.setItem('tc_data',JSON.stringify(D))}catch(e){toast('ছবি বেশি বড়, ছোট ছবি দিন')}view()};
 function init(){document.documentElement.dataset.p=D.pal||'';if(localStorage.getItem('tc_th')=='dark')document.documentElement.dataset.t='dark';
- if(sessionStorage.getItem('adm'))document.body.classList.add('admin');if(location.hash=='#admin'&&!sessionStorage.getItem('adm'))login();view();setInterval(tick,1000)}
+ if(sessionStorage.getItem('adm'))document.body.classList.add('admin');view();setInterval(tick,1000)}
 const theme=()=>{const r=document.documentElement,d=r.dataset.t=='dark';if(d)delete r.dataset.t;else r.dataset.t='dark';localStorage.setItem('tc_th',d?'':'dark')};
 const MN=['বৈশাখ','জ্যৈষ্ঠ','আষাঢ়','শ্রাবণ','ভাদ্র','আশ্বিন','কার্তিক','অগ্রহায়ণ','পৌষ','মাঘ','ফাল্গুন','চৈত্র'];
 function bnDate(n){const y=n.getFullYear(),s0=new Date(y,3,14),st=n>=s0?s0:new Date(y-1,3,14),sy=st.getFullYear(),lp=Y=>Y%4==0&&Y%100!=0||Y%400==0,Ls=[31,31,31,31,31,30,30,30,30,30,lp(sy+1)?31:30,30];let d=Math.floor((new Date(n.getFullYear(),n.getMonth(),n.getDate())-st)/864e5),m=0;while(d>=Ls[m]){d-=Ls[m];m++}return bn(d+1)+' '+MN[m]+' '+bn(sy-593)+' বঙ্গাব্দ'}
@@ -121,10 +125,31 @@ async function saveSet(){Object.keys(FL).forEach(k=>D.feat[k]=$('v_'+k).checked?
 const api=p=>`https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${p}`,b64=t=>btoa(unescape(encodeURIComponent(t)));
 async function put(path,content,msg,tok){const h={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};for(let i=0;i<5;i++){let sha;const r=await fetch(api(path)+'?ref='+GH.branch+'&t='+Date.now(),{headers:h,cache:'no-store'});if(r.ok)sha=(await r.json()).sha;else if(r.status==401)throw new Error('টোকেন ভুল');
  const w=await fetch(api(path),{method:'PUT',headers:h,body:JSON.stringify({message:msg,content,branch:GH.branch,sha})});if(w.ok)return;if(w.status==409||w.status==422){await new Promise(o=>setTimeout(o,1500*(i+1)));continue}if([401,403,404].includes(w.status))throw new Error('টোকেন ভুল বা অনুমতি নেই');throw new Error('GitHub '+w.status)}throw new Error('GitHub ব্যস্ত, আবার চাপুন')}
-async function publish(){let tok=localStorage.getItem('tc_tok');if(!tok){tok=(prompt('GitHub টোকেন দিন (শুধু এই ফোনে সেভ থাকবে)')||'').trim();if(!tok)return}toast('প্রকাশ হচ্ছে... একটু অপেক্ষা করুন');
- try{const dn=JSON.parse(localStorage.getItem('tc_img')||'{}'),P=JSON.parse(JSON.stringify(D)),up=async(k,u,path)=>{if(!u||!u.startsWith('data:'))return u;if(dn[k]!==u.length){await put(path,u.split(',')[1],'Image',tok);dn[k]=u.length}return path+'?v='+u.length};
-  P.logo=await up('logo',P.logo,'img/logo.png');for(const m of P.team)m.img=await up('t'+m.id,m.img,'img/t'+m.id+'.jpg');
-  await put('data.json',b64(JSON.stringify(P,null,1)),'Update site',tok);localStorage.setItem('tc_tok',tok);localStorage.setItem('tc_img',JSON.stringify(dn));toast('প্রকাশ হয়েছে! ১-২ মিনিটে সবার ফোনে দেখাবে')}
- catch(e){toast('সমস্যা: '+e.message);if(e.message.includes('টোকেন'))localStorage.removeItem('tc_tok')}}
+async function publish(){
+ let tok=(prompt('GitHub token দিন। এটি এই ব্রাউজারে সেভ হবে না।')||'').trim();
+ if(!tok)return;
+ toast('প্রকাশ হচ্ছে... একটু অপেক্ষা করুন');
+ try{
+  const dn=JSON.parse(localStorage.getItem('tc_img')||'{}');
+  const P=JSON.parse(JSON.stringify(D));
+  const up=async(k,u,path,url)=>{
+   if(!u||!u.startsWith('data:'))return u;
+   if(dn[k]!==u.length){
+    await put(path,u.split(',')[1],'Image',tok);
+    dn[k]=u.length;
+   }
+   return url+'?v='+u.length;
+  };
+  P.logo=await up('logo',P.logo,'new-site/img/logo.png','img/logo.png');
+  for(const m of P.team){
+   m.img=await up('t'+m.id,m.img,'new-site/img/t'+m.id+'.jpg','img/t'+m.id+'.jpg');
+  }
+  await put('new-site/data.json',b64(JSON.stringify(P,null,1)),'Update site',tok);
+  localStorage.setItem('tc_img',JSON.stringify(dn));
+  toast('প্রকাশ হয়েছে! কিছুক্ষণ পর সাইট রিফ্রেশ করুন');
+ }catch(e){
+  toast('সমস্যা: '+e.message);
+ }
+}
 addEventListener('keydown',e=>{if(e.key=='Escape')close_()});load();
 </script></body></html>
